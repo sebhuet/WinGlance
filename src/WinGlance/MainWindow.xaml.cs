@@ -138,9 +138,13 @@ public partial class MainWindow : Window
         _windowHighlighter.Prepare();
         _viewModel.PreviewViewModel.WindowActivated = target =>
         {
-            // A full-screen panel stays on top of the window just switched to: step aside
-            if (WindowState == WindowState.Maximized)
-                WindowState = WindowState.Normal;
+            // A full-screen panel would hide a window on its own screen: step behind it, staying full screen
+            if (WindowState == WindowState.Maximized && IsOnSameMonitor(hwnd, target))
+            {
+                Topmost = false;
+                NativeMethods.SetWindowPos(hwnd, target, 0, 0, 0, 0,
+                    NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+            }
 
             if (_viewModel.SettingsViewModel.HighlightOnSwitch)
                 _windowHighlighter.Flash(target);
@@ -150,9 +154,17 @@ public partial class MainWindow : Window
                 _stereoClick.Play(ScreenSide.PanOfWindow(target));
         };
 
+        // Back on top as soon as the user returns to a panel that stepped behind a window
+        Activated += (_, _) => Topmost = true;
+
         // Allow settings to navigate to prompt editor
         _viewModel.SettingsViewModel.NavigateToPromptEditor = () => SwitchToView(3);
     }
+
+    /// <summary>Whether both windows are mostly on the same monitor.</summary>
+    private static bool IsOnSameMonitor(IntPtr first, IntPtr second) =>
+        NativeMethods.MonitorFromWindow(first, NativeMethods.MONITOR_DEFAULTTONEAREST)
+        == NativeMethods.MonitorFromWindow(second, NativeMethods.MONITOR_DEFAULTTONEAREST);
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -220,10 +232,13 @@ public partial class MainWindow : Window
 
     // ── Panel visibility ─────────────────────────────────────────────
 
-    /// <summary>Hides the panel when it is visible, shows it otherwise (tray click, hotkey, second instance).</summary>
+    /// <summary>
+    /// Hides the panel when it is in front, shows it otherwise (tray click, hotkey, second instance).
+    /// A full-screen panel that stepped behind a window comes back in front instead of hiding.
+    /// </summary>
     internal void TogglePanel()
     {
-        if (IsVisible)
+        if (IsVisible && Topmost)
             HidePanel();
         else
             ShowPanel();
@@ -232,7 +247,8 @@ public partial class MainWindow : Window
     private void ShowPanel()
     {
         Show();
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
         Activate();
 
         // The live slider value, not the last saved one. FillBehavior.Stop hands the property

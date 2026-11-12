@@ -102,7 +102,7 @@ Window tracking continues while another view is open, so indicators are up to da
   - **Windows**: **Most urgent first** and **Only the windows that need me** (see [Section 3.10](#310-sorting-and-filtering)).
   - **Coding agents**: the notifications sent when an agent finishes or needs you (see [Section 3.8](#38-coding-agent-indicators)).
 - **Minimize** (—): minimizes the panel to the Windows taskbar.
-- **Full screen** (□): the panel covers its whole screen; in the Fit to panel layout the thumbnails grow to fill it. Click again (❐), press **F11** or **Esc**, or double-click the title bar to go back. Clicking a thumbnail also leaves full screen, so that the window you switch to is not hidden behind the panel.
+- **Full screen** (□): the panel covers its whole screen; in the Fit to panel layout the thumbnails grow to fill it. Click again (❐), press **F11** or **Esc**, or double-click the title bar to go back. When you click a thumbnail whose window is on the same screen, the panel stays full screen but goes behind that window so it does not hide it; on another screen, it stays in front. Click the panel, press the hotkey or double-click the tray icon to bring it back in front.
 - **Close** (×): behavior depends on your settings:
   - If **Close to system tray** is enabled (default): hides the panel to the system tray.
   - If disabled: exits the application entirely.

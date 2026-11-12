@@ -79,7 +79,7 @@ All the code is in `src/WinGlance/`; tests mirror it in `src/WinGlance.Tests/`.
 `MainWindow` builds a `MainViewModel` from the configuration, creates the tray icon and, once loaded (it needs a window handle):
 
 - registers the two global hotkeys and the shell hook;
-- connects the actions that follow a thumbnail click (red frame, side click, leaving full screen);
+- connects the actions that follow a thumbnail click (red frame, side click, full-screen panel stepping behind);
 - turns agent transitions into tray notifications;
 - starts the polling.
 
@@ -106,7 +106,7 @@ In the "fit" layout, `ThumbnailLayoutCalculator` tries every number of columns a
 
 ## Switching to a window
 
-A thumbnail click runs `PreviewViewModel.Activate`. The window is restored if minimized, then a simulated Alt press lifts Windows' foreground lock before `SetForegroundWindow`: without it, Windows would only flash the taskbar button. `WindowActivated` then lets `MainWindow` leave full screen, outline the window with `WindowHighlighter` and play `StereoClick` on the side of the window's screen.
+A thumbnail click runs `PreviewViewModel.Activate`. The window is restored if minimized, then a simulated Alt press lifts Windows' foreground lock before `SetForegroundWindow`: without it, Windows would only flash the taskbar button. `WindowActivated` then lets a full-screen `MainWindow` on the same monitor drop `Topmost` and step behind the window (it comes back on top when activated), outline the window with `WindowHighlighter` and play `StereoClick` on the side of the window's screen.
 
 ## Attention states
 

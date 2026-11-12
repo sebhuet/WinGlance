@@ -37,6 +37,8 @@ internal static partial class NativeMethods
     public const int WS_EX_LAYERED = 0x00080000;
 
     public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOACTIVATE = 0x0010;
 
     public static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
