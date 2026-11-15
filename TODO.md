@@ -439,6 +439,27 @@ An audit of the code against the specification (October 2026) found bugs in ever
 
 ---
 
+## Phase 21 — BookFlow Sessions
+
+Context: BookFlow (`D:\00SB\Books\Prod\BookFlow`), the conductor of the book projects, opens a Claude
+session on one BookTasks task with `python -m bookflow run TASK`: a Windows Terminal tab titled
+`<Project> · <Task>`, `claude --name "<Project> <Task>"`, closed by BookFlow once the task is done or
+waiting. Interface: `python -m bookflow sessions --json` (an array of `project`, `task`, `name`,
+`sessionId`, `pid`, `started`, `browser`, `title`, `status`, `waitingOn`); `status` is the BookTasks status
+in French (`à faire`, `en cours`, `en attente`, `faite`, `abandonnée`), `waitingOn` says what the author
+must do while the task waits. Do not read BookFlow's `.tmp/sessions/` files: not a stable interface.
+
+- [ ] **21.1** `Services/BookFlowSessionSource.cs`: run `python -m bookflow sessions --json` from the BookFlow folder (path in settings, default `D:\00SB\Books\Prod\BookFlow`); 10 s timeout; skipped when the folder is absent or no session named `<Project> <Task>` is listed by `claude agents --json`
+- [ ] **21.2** Match a BookFlow session to its Claude agent by `sessionId` (or `name`), hence to its window and tab
+- [ ] **21.3** Under the thumbnail: the task id and its title (e.g. `BookPublish-36 · cozy.t1 fr e3 : push`) instead of the session name
+- [ ] **21.4** Attention: a task `en attente` shows `waitingOn` (OTP, CAPTCHA, Publish click…) in the badge tooltip and in the Windows notification; counts as waiting for the "Next agent" hotkey
+- [ ] **21.5** Browser marker: the session that holds the shared Amazon browser (`browser: true`) gets a small icon
+- [ ] **21.6** Tab closed by BookFlow: the thumbnail disappears without a "finished" notification when the task is `faite`
+- [ ] **21.7** Settings: enable BookFlow sessions, BookFlow folder; USER_MANUAL, SPECIFICATION, ARCHITECTURE updated
+- [ ] **21.8** Tests: JSON parser (all fields, missing fields, BookFlow absent, timeout), matching by `sessionId`, attention transitions on `en attente`, offscreen rendering of the task label
+
+---
+
 ## Phase Summary
 
 | Phase | Description                      | Depends on |
@@ -464,3 +485,4 @@ An audit of the code against the specification (October 2026) found bugs in ever
 | 18    | Coding Agent Detection ✅        | 3, 4, 15   |
 | 19    | Bug Fixes from the Audit ✅      | All        |
 | 20    | Fit to Panel Layout ✅           | 4, 19      |
+| 21    | BookFlow Sessions                | 18         |
