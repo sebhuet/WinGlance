@@ -449,8 +449,8 @@ waiting. Interface: `python -m bookflow sessions --json` (an array of `project`,
 in French (`à faire`, `en cours`, `en attente`, `faite`, `abandonnée`), `waitingOn` says what the author
 must do while the task waits. Do not read BookFlow's `.tmp/sessions/` files: not a stable interface.
 
-- [ ] **21.1** `Services/BookFlowSessionSource.cs`: run `python -m bookflow sessions --json` from the BookFlow folder (path in settings, default `D:\00SB\Books\Prod\BookFlow`); 10 s timeout; skipped when the folder is absent or no session named `<Project> <Task>` is listed by `claude agents --json`
-- [ ] **21.2** Match a BookFlow session to its Claude agent by `sessionId` (or `name`), hence to its window and tab
+- [ ] **21.1** `Services/BookFlowSessionSource.cs`: run `python -m bookflow sessions --json` from the BookFlow folder (path in settings, default `D:\00SB\Books\Prod\BookFlow`); 10 s timeout; skipped when the folder is absent
+- [ ] **21.2** Match a BookFlow session to its window by process lineage: `pid` is the BookFlow host running in the Windows Terminal tab (`claude` is its child). Sessions launched this way were not listed by `claude agents --json` in two trials (2026-11-15), neither by `sessionId` nor by working directory
 - [ ] **21.3** Under the thumbnail: the task id and its title (e.g. `BookPublish-36 · cozy.t1 fr e3 : push`) instead of the session name
 - [ ] **21.4** Attention: a task `en attente` shows `waitingOn` (OTP, CAPTCHA, Publish click…) in the badge tooltip and in the Windows notification; counts as waiting for the "Next agent" hotkey
 - [ ] **21.5** Browser marker: the session that holds the shared Amazon browser (`browser: true`) gets a small icon
