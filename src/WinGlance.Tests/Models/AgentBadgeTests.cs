@@ -168,4 +168,60 @@ public class AgentBadgeTests
         Assert.True(AgentStatus.Running < AgentStatus.Busy);
         Assert.True(AgentStatus.Busy < AgentStatus.Waiting);
     }
+
+    // ── BookFlow tasks ───────────────────────────────────────────────────
+
+    private static AgentSession BookFlowSession(string status, string waitingOn = "", bool browser = false) =>
+        new(AgentKind.Claude, 1, @"D:\00SB\Books\Prod\BookPublish", AgentStatus.Idle,
+            Name: "BookPublish BookPublish-36",
+            Task: new BookFlowTask("BookPublish", "BookPublish-36", "cozy.t1 fr e3 : push", status, waitingOn, browser));
+
+    [Fact]
+    public void FromSessions_TaskWaiting_WaitsOnWhatTheAuthorMustDo()
+    {
+        var badge = AgentBadge.FromSessions([BookFlowSession("en attente", "code OTP Amazon")])!;
+
+        Assert.Equal(AgentStatus.Waiting, badge.Status);
+        Assert.Equal("Claude · code OTP Amazon", badge.Text);
+        Assert.Equal("code OTP Amazon", badge.StatusText);
+        Assert.Contains("code OTP Amazon", badge.Details);
+    }
+
+    [Fact]
+    public void FromSessions_TaskWaitingWithoutReason_SaysTheTaskWaits()
+    {
+        Assert.Equal("task waiting", AgentBadge.FromSessions([BookFlowSession("en attente")])!.StatusText);
+    }
+
+    [Fact]
+    public void FromSessions_TaskInProgress_KeepsClaudesStatusAndNamesTheTask()
+    {
+        var badge = AgentBadge.FromSessions([BookFlowSession("en cours")])!;
+
+        Assert.Equal(AgentStatus.Idle, badge.Status);
+        Assert.Equal("BookPublish-36 · cozy.t1 fr e3 : push", badge.TaskLabel);
+        Assert.Equal(@"Claude · idle — BookPublish-36 · cozy.t1 fr e3 : push (D:\00SB\Books\Prod\BookPublish)", badge.Details);
+        Assert.False(badge.HoldsBrowser);
+    }
+
+    [Fact]
+    public void FromSessions_SessionWithoutFolder_TakesTheProjectFromItsTask()
+    {
+        var hosted = new AgentSession(AgentKind.Claude, 1, null, AgentStatus.Running,
+            Task: new BookFlowTask("BookPublish", "BookPublish-43", "push", "en cours", "", false));
+
+        Assert.Equal("BookPublish", AgentBadge.FromSessions([hosted])!.Project);
+    }
+
+    [Fact]
+    public void FromSessions_AnySessionHoldsTheBrowser_MarksTheWindow()
+    {
+        var busy = new AgentSession(AgentKind.Claude, 2, @"D:\other", AgentStatus.Busy);
+
+        var badge = AgentBadge.FromSessions([busy, BookFlowSession("en cours", browser: true)])!;
+
+        Assert.True(badge.HoldsBrowser);
+        Assert.Null(badge.TaskLabel); // the most urgent session has no task
+        Assert.Contains("(Amazon browser)", badge.Details);
+    }
 }

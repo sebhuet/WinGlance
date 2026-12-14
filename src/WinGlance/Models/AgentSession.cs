@@ -40,6 +40,12 @@ public enum AgentStatus
 /// <param name="BackgroundTasks">
 /// Commands the session's tools still run after its turn ended (Claude only, counted while idle).
 /// </param>
+/// <param name="SessionId">Claude session id, which ties the session to a BookFlow task (Claude only).</param>
+/// <param name="Task">The BookTasks task of a session opened by BookFlow, or null.</param>
+/// <param name="Unlisted">
+/// Known from BookFlow only, <c>claude agents</c> does not list it (yet): its PID is the BookFlow
+/// host's, and its status is read from its window title once its window is found.
+/// </param>
 internal sealed record AgentSession(
     AgentKind Kind,
     int ProcessId,
@@ -47,12 +53,20 @@ internal sealed record AgentSession(
     AgentStatus Status,
     string? WaitingFor = null,
     string? Name = null,
-    int BackgroundTasks = 0)
+    int BackgroundTasks = 0,
+    string? SessionId = null,
+    BookFlowTask? Task = null,
+    bool Unlisted = false)
 {
     /// <summary>
-    /// Status as shown to the user: an idle session whose background commands still run is
-    /// not idle from the user's point of view, it is working.
+    /// Status as shown to the user: a session whose BookFlow task waits for the author waits
+    /// on the user, whatever Claude reports; an idle session whose background commands still
+    /// run is not idle from the user's point of view, it is working.
     /// </summary>
-    public AgentStatus EffectiveStatus =>
-        Status == AgentStatus.Idle && BackgroundTasks > 0 ? AgentStatus.Busy : Status;
+    public AgentStatus EffectiveStatus => this switch
+    {
+        { Task.IsWaiting: true } => AgentStatus.Waiting,
+        { Status: AgentStatus.Idle, BackgroundTasks: > 0 } => AgentStatus.Busy,
+        _ => Status,
+    };
 }

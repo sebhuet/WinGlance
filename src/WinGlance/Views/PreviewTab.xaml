@@ -148,6 +148,17 @@
                                                        FontWeight="Bold" />
                                         </Border>
 
+                                        <!-- BookFlow: this window's session holds the shared Amazon browser -->
+                                        <TextBlock DockPanel.Dock="Left"
+                                                   Text="&#xE774;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource PrimaryText}"
+                                                   Margin="4,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   ToolTip="Holds the shared Amazon browser"
+                                                   Visibility="{Binding Agent.HoldsBrowser, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+
                                         <!-- Not Responding badge -->
                                         <Border DockPanel.Dock="Left"
                                                 Background="#CCE81123"

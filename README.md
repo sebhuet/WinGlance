@@ -27,7 +27,7 @@ When working with multiple windows of the same application (e.g., several VS Cod
 
 <img src="doc/images/agent-badges.png" alt="Four console thumbnails with the badges OpenCode · running in teal, Claude · idle in orange, Claude · permission prompt in red with a red border, and Claude · working in blue" width="1010">
 
-A badge under each thumbnail shows the agent running in the window: blue while Claude works, red when it waits for your answer (a permission prompt, a question), orange once it has finished its turn, teal for OpenCode. While you are in another window, the border turns red when an agent waits for you, and orange when it finishes. Sessions come from `claude agents --json` (Claude Code v2.1.139 or later); they are matched to VS Code windows and terminals alike.
+A badge under each thumbnail shows the agent running in the window: blue while Claude works, red when it waits for your answer (a permission prompt, a question), orange once it has finished its turn, teal for OpenCode. While you are in another window, the border turns red when an agent waits for you, and orange when it finishes. Sessions come from `claude agents --json` (Claude Code v2.1.139 or later); they are matched to VS Code windows and terminals alike. For the sessions BookFlow opens on BookTasks tasks, the thumbnail shows the task, and a task waiting for the author shows what to do (OTP, CAPTCHA…).
 
 ## Requirements
 

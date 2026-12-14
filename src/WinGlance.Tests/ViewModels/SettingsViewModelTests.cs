@@ -548,4 +548,38 @@ public class SettingsViewModelTests : IDisposable
         Assert.Equal("{project}", _previewVm.TitleFormat);
         Assert.Equal("{project}", _configService.Load().TitleFormat);
     }
+
+    // ── BookFlow sessions ────────────────────────────────────────────────
+
+    [Fact]
+    public void AgentDetectionEnabled_TurnedOn_GivesTheMonitorTheBookFlowSource()
+    {
+        _config.AgentDetection.Enabled = false;
+        _config.AgentDetection.BookFlowFolder = @"X:\BookFlow";
+        var vm = CreateVm();
+
+        vm.AgentDetectionEnabled = true;
+
+        Assert.Equal(@"X:\BookFlow", _previewVm.AgentMonitor?.BookFlow?.Folder);
+    }
+
+    [Fact]
+    public void Save_BookFlowSettings_ArePersistedAndAppliedToTheMonitor()
+    {
+        _config.AgentDetection.Enabled = false;
+        var vm = CreateVm();
+        vm.AgentDetectionEnabled = true;
+
+        vm.BookFlowFolder = @"  Y:\BookFlow  ";
+        vm.Save();
+        Assert.Equal(@"Y:\BookFlow", _config.AgentDetection.BookFlowFolder);
+        Assert.Equal(@"Y:\BookFlow", _previewVm.AgentMonitor?.BookFlow?.Folder);
+
+        vm.BookFlowEnabled = false;
+        vm.BookFlowFolder = "";
+        vm.Save();
+        Assert.False(_config.AgentDetection.BookFlowEnabled);
+        Assert.Equal(BookFlowSessionSource.DefaultFolder, _config.AgentDetection.BookFlowFolder);
+        Assert.Null(_previewVm.AgentMonitor?.BookFlow);
+    }
 }

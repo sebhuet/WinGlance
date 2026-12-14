@@ -37,9 +37,11 @@ public class ClaudeAgentSourceTests
 
         Assert.Equal(2, sessions.Count);
         Assert.Equal(
-            new AgentSession(AgentKind.Claude, 4992, @"d:\00_VOXDEV\CoDirFollow", AgentStatus.Idle, null, "codirfollow-38"),
+            new AgentSession(AgentKind.Claude, 4992, @"d:\00_VOXDEV\CoDirFollow", AgentStatus.Idle, null, "codirfollow-38",
+                SessionId: "bdd01031-10c7-470c-94bf-03aa089a3418"),
             sessions[0]);
         Assert.Equal(73696, sessions[1].ProcessId);
+        Assert.Null(sessions[1].SessionId);
         Assert.Equal(AgentStatus.Busy, sessions[1].Status);
     }
 
@@ -132,6 +134,54 @@ public class ClaudeAgentSourceTests
         var source = new ClaudeAgentSource(@"C:\does-not-exist\claude.exe");
 
         Assert.Empty(source.GetSessions());
+    }
+
+    [Fact]
+    public void GetSessions_MissingExecutableWithProfiles_ReturnsEmpty()
+    {
+        var root = Directory.CreateTempSubdirectory("winglance-profiles-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root.FullName, "Vox"));
+            var source = new ClaudeAgentSource(@"C:\does-not-exist\claude.exe", root.FullName);
+
+            Assert.Empty(source.GetSessions());
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    // ── Profile folders ──────────────────────────────────────────────────
+
+    [Fact]
+    public void FindProfileFolders_SkipsSwitcherFoldersAndFiles()
+    {
+        var root = Directory.CreateTempSubdirectory("winglance-profiles-");
+        try
+        {
+            foreach (var name in new[] { "Vox", "ollama-gemma4-26b", "_bin", "_locks", ".hidden" })
+                Directory.CreateDirectory(Path.Combine(root.FullName, name));
+            File.WriteAllText(Path.Combine(root.FullName, "map.conf"), string.Empty);
+
+            var names = ClaudeAgentSource.FindProfileFolders(root.FullName).Select(Path.GetFileName).Order();
+
+            Assert.Equal(["ollama-gemma4-26b", "Vox"], names);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(@"C:\does-not-exist\.claude-profiles")]
+    public void FindProfileFolders_NoRoot_ReturnsEmpty(string? root)
+    {
+        Assert.Empty(ClaudeAgentSource.FindProfileFolders(root));
     }
 
     [Theory]

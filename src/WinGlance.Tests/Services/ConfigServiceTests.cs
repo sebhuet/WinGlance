@@ -276,4 +276,15 @@ public class ConfigServiceTests : IDisposable
 
         Assert.Equal("{project} - {document}", ConfigService.Normalize(config).TitleFormat);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void Normalize_BlankBookFlowFolder_FallsBackToTheDefault(string? folder)
+    {
+        var config = new AppConfig();
+        config.AgentDetection.BookFlowFolder = folder!;
+
+        Assert.Equal(BookFlowSessionSource.DefaultFolder, ConfigService.Normalize(config).AgentDetection.BookFlowFolder);
+    }
 }

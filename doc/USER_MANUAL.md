@@ -218,9 +218,11 @@ A blue **Claude · 2 background tasks** badge means that Claude finished its tur
 
 While you are in another window, the thumbnail border turns **red** when an agent waits for your answer, and **orange** when an agent finishes a turn. The orange border clears as soon as you switch to the window; the red one comes back when you leave the window while the agent still waits.
 
-It works with the Claude Code extension for VS Code, the `claude` command in a terminal, and agents started in the VS Code integrated terminal. In VS Code, WinGlance tells windows apart by the folder name in their title (`file - Folder - Visual Studio Code`). If two windows show the same folder name, their agents are not shown rather than shown on the wrong window.
+It works with the Claude Code extension for VS Code, the `claude` command in a terminal, and agents started in the VS Code integrated terminal. In VS Code, WinGlance tells windows apart by the folder name in their title (`file - Folder - Visual Studio Code`). If two windows show the same folder name, their agents are not shown rather than shown on the wrong window. Windows Terminal runs all its windows in one process: there, WinGlance finds a session's window by its title when Claude Code shows the session name in it, as for the sessions BookFlow opens with `--name` (`✳ BookPublish BookPublish-43`). A session whose tab is not the active one in its window is found only if the window title shows its folder.
 
 Badges refresh every 5 seconds. Turn them off in **Settings > Coding Agents**.
+
+**BookFlow sessions.** BookFlow opens a Claude session on one BookTasks task in a Windows Terminal tab. For such a session, WinGlance shows the task instead of the session name under the thumbnail, e.g. "BookPublish - BookPublish-36 · cozy.t1 fr e3 : push". When the task goes **en attente**, the badge turns red and says what you must do (OTP code, CAPTCHA, a Publish click…); the notification says it too, and the **Next agent** hotkey takes you there. The session that holds the shared Amazon browser shows a small globe next to its badge. When the task is **faite** (or **abandonnée**), BookFlow closes the window: the badge goes away, usually without a "finished" notification (BookFlow is asked at most every 15 s, so a task closed just before Claude ends its turn can still give one). If `claude agents` does not list a BookFlow session, WinGlance still shows it from BookFlow's own list, and reads its state from the window title Claude Code sets: working while a spinner shows, idle once the turn is over, and a red **Claude · startup prompt** badge while the window only says "claude", which is Claude Code asking whether you trust the project folder. A new session is missing from `claude agents` for its first two minutes or so, and for as long as that question is not answered. Any Windows Terminal window running Claude Code whose title is still a bare "claude" gets that red badge too, with or without BookFlow. WinGlance reads the sessions with `python -m bookflow sessions --json`, run from the BookFlow folder, only while a Claude session bears a BookFlow name (`<Project> <Task>`) or a Python process started by Windows Terminal may be a BookFlow host. Turn this off, or change the folder, in **Settings > Coding Agents**.
 
 **Notifications.** When an agent finishes its turn or starts waiting for you (permission prompt, question) while its window is not in front, WinGlance shows a Windows notification, e.g. "Claude finished · BookAmPlus" or "Claude needs you · BookAmPlus" with the reason. Click it to switch to the window. Agents already waiting when WinGlance starts are not notified. Turn notifications off in **Settings > Coding Agents** or in the **⚙ Options** panel; Windows' Do not disturb mode also silences them.
 
@@ -376,13 +378,15 @@ The hotkeys are applied when you click **Save Configuration**. If one cannot be 
 
 ### 5.7 Coding Agents
 
-| Option                                                           | Default | Description                                                                                                                |
-| ---------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Show Claude Code / OpenCode status on thumbnails**             | On      | Shows the agent badges described in [Section 3.8](#38-coding-agent-indicators).                                            |
-| **Notify me when an agent finishes or needs me**                 | On      | Shows a Windows notification when an agent finishes or starts waiting while you are elsewhere.                             |
-| **Remind me when an agent has waited for an answer longer than** | 10 min  | Blinking ring and reminder notification (see [Section 3.8](#38-coding-agent-indicators)); 0 to 60 minutes, **Never** at 0. |
+| Option                                                           | Default                       | Description                                                                                                                |
+| ---------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Show Claude Code / OpenCode status on thumbnails**             | On                            | Shows the agent badges described in [Section 3.8](#38-coding-agent-indicators).                                            |
+| **Notify me when an agent finishes or needs me**                 | On                            | Shows a Windows notification when an agent finishes or starts waiting while you are elsewhere.                             |
+| **Remind me when an agent has waited for an answer longer than** | 10 min                        | Blinking ring and reminder notification (see [Section 3.8](#38-coding-agent-indicators)); 0 to 60 minutes, **Never** at 0. |
+| **Show the BookTasks task of BookFlow sessions**                 | On                            | Task, what to do while it waits, shared browser (see [Section 3.8](#38-coding-agent-indicators)).                          |
+| **BookFlow folder**                                              | `D:\00SB\Books\Prod\BookFlow` | Where `python -m bookflow sessions --json` runs; nothing runs while the folder is absent.                                  |
 
-Changes apply immediately. The refresh interval (`agentDetection.refreshIntervalMs`, default 5000 ms) can be changed in `config.json`.
+The BookFlow options apply on **Save Configuration**; the others apply immediately. The refresh interval (`agentDetection.refreshIntervalMs`, default 5000 ms) can be changed in `config.json`.
 
 ### 5.8 LLM Analysis Settings
 
@@ -622,6 +626,7 @@ Records startup, warnings and errors: hotkey registration failures, LLM analysis
 >
 > - **Settings > Coding Agents** is checked, and the window's application is monitored.
 > - `claude agents --json` works in a terminal and lists the session (Claude Code v2.1.139 or later). WinGlance looks for `claude` on `PATH`, then in `%USERPROFILE%\.local\bin`.
+> - A session that uses another account through `CLAUDE_CONFIG_DIR` is only listed by `claude agents` for that folder. WinGlance asks the default folder and every folder under `%USERPROFILE%\.claude-profiles` (where claudecode-switcher keeps its accounts); a configuration folder kept elsewhere is not seen.
 > - For VS Code, the window title shows the project folder (the default title does). Two windows on folders with the same name cannot be told apart.
 > - Background sessions started with `claude --bg` have no window, so they are not shown.
 

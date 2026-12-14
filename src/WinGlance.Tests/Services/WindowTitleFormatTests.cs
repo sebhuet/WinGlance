@@ -77,4 +77,19 @@ public class WindowTitleFormatTests
     {
         Assert.Equal("main.cs", WindowTitleFormat.DocumentOf("● main.cs - WinGlance - Visual Studio Code"));
     }
+
+    [Fact]
+    public void Apply_BookFlowSession_ShowsTheTaskInsteadOfTheSessionName()
+    {
+        var session = new AgentSession(AgentKind.Claude, 1, @"D:\00SB\Books\Prod\BookPublish", AgentStatus.Busy,
+            Task: new BookFlowTask("BookPublish", "BookPublish-36", "cozy.t1 fr e3 : push", "en cours", "", false));
+        var window = new TrackedWindow((IntPtr)1, "WindowsTerminal", "Terminal")
+        {
+            Title = "BookPublish BookPublish-36",
+            Agent = AgentBadge.FromSessions([session]),
+        };
+
+        Assert.Equal("BookPublish - BookPublish-36 · cozy.t1 fr e3 : push", WindowTitleFormat.Apply(WindowTitleFormat.Default, window));
+        Assert.Equal("BookPublish-36 · cozy.t1 fr e3 : push", WindowTitleFormat.Apply("{document}", window));
+    }
 }

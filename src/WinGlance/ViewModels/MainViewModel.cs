@@ -40,7 +40,7 @@ internal class MainViewModel : ViewModelBase
                 .Select(a => new MonitoredApp(a.ProcessName, a.DisplayName))
                 .ToList(),
             AgentMonitor = config.AgentDetection.Enabled
-                ? new AgentMonitor(config.AgentDetection.RefreshIntervalMs)
+                ? AgentMonitor.Create(config.AgentDetection)
                 : null,
             SortByUrgency = config.SortByUrgency,
             ShowOnlyWindowsThatNeedMe = config.ShowOnlyWindowsThatNeedMe,

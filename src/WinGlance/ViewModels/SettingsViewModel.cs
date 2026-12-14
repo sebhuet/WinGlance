@@ -37,6 +37,8 @@ internal sealed class SettingsViewModel : ViewModelBase
     private bool _showStatusTime;
     private string _titleFormat;
     private int _remindAfterMinutes;
+    private bool _bookFlowEnabled;
+    private string _bookFlowFolder;
 
     // LLM settings
     private bool _llmEnabled;
@@ -83,6 +85,8 @@ internal sealed class SettingsViewModel : ViewModelBase
         _showStatusTime = config.ShowStatusTime;
         _titleFormat = config.TitleFormat;
         _remindAfterMinutes = config.AgentDetection.RemindAfterMinutes;
+        _bookFlowEnabled = config.AgentDetection.BookFlowEnabled;
+        _bookFlowFolder = config.AgentDetection.BookFlowFolder;
 
         _llmEnabled = config.Llm.Enabled;
         _llmProvider = config.Llm.Provider;
@@ -394,11 +398,37 @@ internal sealed class SettingsViewModel : ViewModelBase
             if (SetProperty(ref _agentDetectionEnabled, value))
             {
                 _previewViewModel.AgentMonitor = value
-                    ? new AgentMonitor(_config.AgentDetection.RefreshIntervalMs)
+                    ? new AgentMonitor(_config.AgentDetection.RefreshIntervalMs) { BookFlow = CreateBookFlowSource() }
                     : null;
             }
         }
     }
+
+    /// <summary>
+    /// Shows the BookTasks task of the Claude sessions BookFlow opened. Takes effect on <see cref="Save"/>.
+    /// </summary>
+    public bool BookFlowEnabled
+    {
+        get => _bookFlowEnabled;
+        set => SetProperty(ref _bookFlowEnabled, value);
+    }
+
+    /// <summary>Folder of BookFlow, where its sessions command runs. Takes effect on <see cref="Save"/>.</summary>
+    public string BookFlowFolder
+    {
+        get => _bookFlowFolder;
+        set => SetProperty(ref _bookFlowFolder, value);
+    }
+
+    /// <summary>The BookFlow source the settings describe, or null when BookFlow sessions are off.</summary>
+    private BookFlowSessionSource? CreateBookFlowSource() => BookFlowEnabled
+        ? new BookFlowSessionSource(EffectiveBookFlowFolder)
+        : null;
+
+    /// <summary>The BookFlow folder typed in, or the default one when left blank.</summary>
+    private string EffectiveBookFlowFolder => string.IsNullOrWhiteSpace(BookFlowFolder)
+        ? BookFlowSessionSource.DefaultFolder
+        : BookFlowFolder.Trim();
 
     // ── LLM settings ───────────────────────────────────────────────────
 
@@ -504,6 +534,11 @@ internal sealed class SettingsViewModel : ViewModelBase
         _config.AgentDetection.Enabled = AgentDetectionEnabled;
         _config.AgentDetection.Notify = AgentNotifications;
         _config.AgentDetection.RemindAfterMinutes = RemindAfterMinutes;
+        _config.AgentDetection.BookFlowEnabled = BookFlowEnabled;
+        _config.AgentDetection.BookFlowFolder = EffectiveBookFlowFolder;
+        // The running monitor picks the new source up at its next discovery
+        if (_previewViewModel.AgentMonitor is { } monitor)
+            monitor.BookFlow = CreateBookFlowSource();
 
         var llm = _config.Llm;
         var llmChanged = (llm.Enabled, llm.Provider, llm.Endpoint, llm.ApiKey, llm.Model, llm.StaleThresholdSeconds)

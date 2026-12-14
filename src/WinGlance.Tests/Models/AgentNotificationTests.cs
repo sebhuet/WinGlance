@@ -56,4 +56,21 @@ public class AgentNotificationTests
         Assert.StartsWith("Claude still needs you", title);
         Assert.StartsWith("Waiting for 12 min" + Environment.NewLine, message);
     }
+
+    [Fact]
+    public void Describe_BookFlowTaskWaiting_SaysWhatTheAuthorMustDo()
+    {
+        var session = new AgentSession(AgentKind.Claude, 1, @"D:\00SB\Books\Prod\BookPublish", AgentStatus.Idle,
+            Task: new BookFlowTask("BookPublish", "BookPublish-36", "push", "en attente", "code OTP Amazon", true));
+        var window = new TrackedWindow((IntPtr)1, "WindowsTerminal", "Terminal")
+        {
+            Title = "BookPublish BookPublish-36",
+            Agent = AgentBadge.FromSessions([session]),
+        };
+
+        var (title, message) = AgentNotification.Describe(window, AgentTransition.NeedsInput);
+
+        Assert.Equal("Claude needs you · BookPublish", title);
+        Assert.StartsWith("code OTP Amazon", message);
+    }
 }

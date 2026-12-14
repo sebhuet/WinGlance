@@ -112,6 +112,15 @@ internal sealed class AgentDetectionConfig
     /// notification is shown, 0-60 (default 10; 0 turns reminders off).
     /// </summary>
     public int RemindAfterMinutes { get; set; } = 10;
+
+    /// <summary>
+    /// Shows the BookTasks task of the Claude sessions BookFlow opened (task label, what the
+    /// author must do, shared browser), read from <c>python -m bookflow sessions --json</c>.
+    /// </summary>
+    public bool BookFlowEnabled { get; set; } = true;
+
+    /// <summary>Folder of BookFlow, where its command runs; nothing is run while it is absent.</summary>
+    public string BookFlowFolder { get; set; } = Services.BookFlowSessionSource.DefaultFolder;
 }
 
 /// <summary>

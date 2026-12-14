@@ -955,4 +955,49 @@ public class PreviewViewModelTests
         vm.MergeResults([Scanned(1, "Notes.md - WinGlance - Visual Studio Code")]);
         Assert.Equal("WinGlance · Notes.md", vm.Windows.Single().DisplayText);
     }
+
+    // ── BookFlow tasks ───────────────────────────────────────────────────
+
+    private static TrackedWindow BookFlowScan(int hwnd, AgentStatus claude, string taskStatus)
+    {
+        var session = new AgentSession(AgentKind.Claude, hwnd, @"D:\00SB\Books\Prod\BookPublish", claude,
+            Task: new BookFlowTask("BookPublish", "BookPublish-36", "push", taskStatus, "code OTP", false));
+        // As after BookFlowSessionSource.Attach: a session whose task is over is gone
+        var sessions = BookFlowSessionSource.Attach([session with { Task = null, SessionId = "s" }],
+            [new BookFlowSession("BookPublish BookPublish-36", "s", session.Task!)]);
+        return new TrackedWindow((IntPtr)hwnd, "WindowsTerminal", "Terminal") { Agent = AgentBadge.FromSessions(sessions) };
+    }
+
+    [Fact]
+    public void MergeResults_TaskGoesWaiting_RaisesNeedsInputAndCountsForTheNextAgent()
+    {
+        using var vm = new PreviewViewModel();
+        var raised = new List<AgentTransition>();
+        vm.AgentNeedsAttention += (_, transition) => raised.Add(transition);
+
+        vm.MergeResults([BookFlowScan(1, AgentStatus.Busy, "en cours")]);
+        // Claude ended its turn after setting the task "en attente": waiting, not finished
+        vm.MergeResults([BookFlowScan(1, AgentStatus.Idle, "en attente")]);
+
+        Assert.Equal([AgentTransition.NeedsInput], raised);
+        Assert.Equal(1, vm.AgentsWaiting);
+        Assert.Equal((IntPtr)1, vm.FindNextAgentWindow(IntPtr.Zero)?.Hwnd);
+    }
+
+    [Theory]
+    [InlineData("faite")]
+    [InlineData("abandonnée")]
+    public void MergeResults_TaskOver_RaisesNoFinishedNotification(string status)
+    {
+        using var vm = new PreviewViewModel();
+        var raised = new List<AgentTransition>();
+        vm.AgentNeedsAttention += (_, transition) => raised.Add(transition);
+
+        vm.MergeResults([BookFlowScan(1, AgentStatus.Busy, "en cours")]);
+        vm.MergeResults([BookFlowScan(1, AgentStatus.Idle, status)]);
+
+        Assert.Empty(raised);
+        Assert.Null(vm.Windows.Single().Agent);
+        Assert.False(vm.Windows.Single().NeedsAgentAttention);
+    }
 }

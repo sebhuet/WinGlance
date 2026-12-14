@@ -93,8 +93,8 @@ public class PreviewTabTests
 
             var titleRow = FindDescendants<DockPanel>(Render(window)).Single();
 
-            Assert.Equal(hungBadge, titleRow.Children[1].Visibility);
-            Assert.Equal(awaitingBadge, titleRow.Children[2].Visibility);
+            Assert.Equal(hungBadge, titleRow.Children[2].Visibility);
+            Assert.Equal(awaitingBadge, titleRow.Children[3].Visibility);
         });
     }
 
@@ -222,5 +222,30 @@ public class PreviewTabTests
         var view = new PreviewTab { DataContext = viewModel };
         Layout(view, 800, 600);
         return view;
+    }
+
+    // ── BookFlow tasks ───────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(true, Visibility.Visible)]
+    [InlineData(false, Visibility.Collapsed)]
+    public void BookFlowSession_ShowsTheTaskAndTheBrowserMarker(bool holdsBrowser, Visibility marker)
+    {
+        RunOnSta(() =>
+        {
+            var session = new AgentSession(AgentKind.Claude, 1, @"D:\00SB\Books\Prod\BookPublish", AgentStatus.Busy,
+                Task: new BookFlowTask("BookPublish", "BookPublish-36", "cozy.t1 fr e3 : push", "en cours", "", holdsBrowser));
+            var window = new TrackedWindow((IntPtr)1, "WindowsTerminal", "Terminal")
+            {
+                Title = "BookPublish BookPublish-36",
+                Agent = AgentBadge.FromSessions([session]),
+            };
+            window.DisplayText = WinGlance.Services.WindowTitleFormat.Apply("{document}", window);
+
+            var titleRow = FindDescendants<DockPanel>(Render(window)).Single();
+
+            Assert.Equal(marker, titleRow.Children[1].Visibility);
+            Assert.Contains(FindDescendants<TextBlock>(titleRow), t => t.Text == "BookPublish-36 · cozy.t1 fr e3 : push");
+        });
     }
 }

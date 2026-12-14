@@ -307,6 +307,17 @@
                         Value="{Binding RemindAfterMinutes}"
                         AutomationProperties.Name="Reminder delay" />
             </DockPanel>
+            <CheckBox Content="Show the BookTasks task of BookFlow sessions"
+                      IsChecked="{Binding BookFlowEnabled}"
+                      Foreground="{DynamicResource PrimaryText}" Margin="0,6,0,2" />
+            <StackPanel Visibility="{Binding BookFlowEnabled, Converter={StaticResource BoolToVisibility}}"
+                        Margin="16,0,0,0">
+                <TextBlock Text="BookFlow folder" Style="{StaticResource Label}" Margin="0,2,0,2" />
+                <TextBox Text="{Binding BookFlowFolder, UpdateSourceTrigger=PropertyChanged}"
+                         Background="{DynamicResource InputBackground}" Foreground="{DynamicResource PrimaryText}"
+                         BorderBrush="{DynamicResource InputBorder}" Padding="4,3"
+                         AutomationProperties.Name="BookFlow folder" />
+            </StackPanel>
 
             <!-- ── LLM Analysis ───────────────────────────── -->
             <TextBlock Text="LLM Analysis" Style="{StaticResource SectionHeader}" />

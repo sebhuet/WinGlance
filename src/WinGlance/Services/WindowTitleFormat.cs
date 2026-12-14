@@ -22,7 +22,8 @@ internal static class WindowTitleFormat
 
     /// <summary>
     /// Replaces <c>{title}</c>, <c>{project}</c>, <c>{document}</c> and <c>{app}</c> in the
-    /// template (case-insensitive). A document equal to the project is not repeated, separators
+    /// template (case-insensitive). The document of a window whose agent works on a BookFlow
+    /// task is that task ("BookPublish-36 · cozy.t1 fr e3 : push"). A document equal to the project is not repeated, separators
     /// left at either end are removed, and a blank result falls back to the window title.
     /// </summary>
     public static string Apply(string? template, TrackedWindow window)
@@ -31,7 +32,8 @@ internal static class WindowTitleFormat
             return window.Title;
 
         var project = ProjectOf(window);
-        var document = DocumentOf(window.Title);
+        // A BookFlow session's tab is titled after its session name: the task says what it does
+        var document = window.Agent?.TaskLabel ?? DocumentOf(window.Title);
         // A terminal titled after its folder would read "api-server - api-server"
         if (string.Equals(document, project, StringComparison.OrdinalIgnoreCase))
             document = string.Empty;

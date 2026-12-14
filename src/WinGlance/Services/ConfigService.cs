@@ -129,6 +129,8 @@ internal sealed class ConfigService
         config.AgentDetection ??= new AgentDetectionConfig();
         config.AgentDetection.RefreshIntervalMs = Math.Clamp(config.AgentDetection.RefreshIntervalMs, 1000, 60000);
         config.AgentDetection.RemindAfterMinutes = Math.Clamp(config.AgentDetection.RemindAfterMinutes, 0, 60);
+        if (string.IsNullOrWhiteSpace(config.AgentDetection.BookFlowFolder))
+            config.AgentDetection.BookFlowFolder = Services.BookFlowSessionSource.DefaultFolder;
 
         return config;
     }

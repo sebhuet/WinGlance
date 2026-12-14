@@ -11,10 +11,26 @@ namespace WinGlance.Services;
 /// Lists Claude Code sessions with <c>claude agents --json</c>, the interface documented for
 /// external tools (https://code.claude.com/docs/en/agent-view). The files under <c>~/.claude</c>
 /// are deliberately not read: the documentation states they are not a stable interface.
+/// The command only lists the sessions of one configuration folder (<c>CLAUDE_CONFIG_DIR</c>),
+/// so it runs once for the default folder and once for each profile folder found under
+/// <paramref name="profilesRoot"/> (account switchers such as claudecode-switcher).
 /// </summary>
-internal sealed class ClaudeAgentSource(string? executablePath)
+/// <param name="executablePath">Full path of the claude executable, or null when not installed.</param>
+/// <param name="profilesRoot">Folder whose subfolders are Claude configuration folders, or null for the default folder only.</param>
+internal sealed class ClaudeAgentSource(string? executablePath, string? profilesRoot = null)
 {
-    private const int TimeoutMs = 5000;
+    // Usually under 1 s, but over 6 s seen with a dozen sessions open (2026-11-21)
+    private const int TimeoutMs = 20000;
+
+    private const string ConfigDirVariable = "CLAUDE_CONFIG_DIR";
+
+    /// <summary>Where claudecode-switcher keeps one configuration folder per account: <c>~/.claude-profiles</c>.</summary>
+    public static string DefaultProfilesRoot { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude-profiles");
+
+    // Last answer of each configuration folder ("" = default), so that one failed or slow call
+    // does not drop that folder's sessions. Only touched by TryGetSessions, one call at a time.
+    private readonly Dictionary<string, List<AgentSession>> _lastByFolder = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Full path of the claude executable, or null when Claude Code is not installed.</summary>
     public string? ExecutablePath { get; } = executablePath;
@@ -29,13 +45,59 @@ internal sealed class ClaudeAgentSource(string? executablePath)
     /// Runs the CLI and returns the live sessions, or an empty list when the CLI is missing,
     /// fails, or does not answer within <see cref="TimeoutMs"/>.
     /// </summary>
-    public List<AgentSession> GetSessions()
+    public List<AgentSession> GetSessions() => TryGetSessions() ?? [];
+
+    /// <summary>
+    /// Runs the CLI for the default folder and each profile folder, side by side, and returns
+    /// the live sessions: empty when Claude Code is not installed, null when every call failed
+    /// or timed out, which says nothing about the sessions. A folder whose call failed keeps
+    /// its last answer. Not meant to be called concurrently.
+    /// </summary>
+    public List<AgentSession>? TryGetSessions()
     {
         if (ExecutablePath is null)
             return [];
 
-        var output = RunAgentsCommand(ExecutablePath);
-        return output is null ? [] : Parse(output);
+        string?[] folders = [null, .. FindProfileFolders(profilesRoot)];
+        var outputs = folders
+            .AsParallel().AsOrdered().WithDegreeOfParallelism(folders.Length)
+            .Select(folder => RunAgentsCommand(ExecutablePath, folder))
+            .ToArray();
+        if (outputs.All(output => output is null))
+            return null;
+
+        var sessions = new List<AgentSession>();
+        for (var i = 0; i < folders.Length; i++)
+        {
+            var key = folders[i] ?? string.Empty;
+            if (outputs[i] is { } output)
+                _lastByFolder[key] = Parse(output);
+            sessions.AddRange(_lastByFolder.GetValueOrDefault(key) ?? []);
+        }
+
+        return sessions;
+    }
+
+    /// <summary>
+    /// The profile folders under <paramref name="root"/>: every subfolder except those starting
+    /// with "_" or "." (claudecode-switcher keeps its own files in <c>_bin</c>, <c>_locks</c>…).
+    /// Read on each call, so a profile added later is picked up. Empty when the root is missing.
+    /// </summary>
+    internal static List<string> FindProfileFolders(string? root)
+    {
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+            return [];
+
+        try
+        {
+            return Directory.EnumerateDirectories(root)
+                .Where(folder => Path.GetFileName(folder) is var name && !name.StartsWith('_') && !name.StartsWith('.'))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>
@@ -98,7 +160,8 @@ internal sealed class ClaudeAgentSource(string? executablePath)
                     GetString(item, "cwd"),
                     ParseStatus(GetString(item, "status")),
                     GetString(item, "waitingFor"),
-                    GetString(item, "name")));
+                    GetString(item, "name"),
+                    SessionId: GetString(item, "sessionId")));
             }
         }
         catch (JsonException)
@@ -126,7 +189,11 @@ internal sealed class ClaudeAgentSource(string? executablePath)
             ? value.GetString()
             : null;
 
-    private static string? RunAgentsCommand(string executable)
+    /// <summary>
+    /// Runs <c>claude agents --json</c> for one configuration folder (null = the default one)
+    /// and returns its output, or null when the CLI failed or timed out.
+    /// </summary>
+    private static string? RunAgentsCommand(string executable, string? configFolder)
     {
         var isShim = executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
         var startInfo = new ProcessStartInfo
@@ -143,6 +210,13 @@ internal sealed class ClaudeAgentSource(string? executablePath)
             // The listing is machine-wide; a neutral folder keeps it independent of WinGlance's own
             WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         };
+
+        // Set explicitly either way: a value inherited from WinGlance's own environment would
+        // make the "default" call list some profile instead
+        if (configFolder is null)
+            startInfo.Environment.Remove(ConfigDirVariable);
+        else
+            startInfo.Environment[ConfigDirVariable] = configFolder;
 
         try
         {

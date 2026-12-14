@@ -85,6 +85,202 @@ public class AgentWindowMatcherTests
         Assert.True(badges.ContainsKey(terminal.Hwnd));
     }
 
+    // Process layout observed with BookFlow (2026-11-21): one WindowsTerminal process owns a
+    // window per session; each window runs a BookFlow host (python) that runs claude
+    private static readonly ProcessTree BookFlowTree = new([
+        new ProcessInfo(500, 1, "WindowsTerminal.exe"),
+        new ProcessInfo(510, 500, "python.exe"),
+        new ProcessInfo(511, 510, "claude.exe"),
+        new ProcessInfo(520, 500, "python.exe"),
+        new ProcessInfo(521, 520, "claude.exe"),
+    ]);
+
+    private static AgentSession NamedClaude(int pid, string cwd, string name, AgentStatus status) =>
+        new(AgentKind.Claude, pid, cwd, status, Name: name);
+
+    [Fact]
+    public void Match_TerminalWindowsSharingOneProcess_AreToldApartByTheSessionNameInTheirTitle()
+    {
+        var publish = Window(1, 500, "✳ BookPublish BookPublish-43");
+        var shelf = Window(2, 500, "◐ BookShelf BookShelf-32");
+
+        var badges = AgentWindowMatcher.Match(
+            [publish, shelf],
+            [
+                NamedClaude(511, @"D:\00SB\Books\Prod\BookPublish", "BookPublish BookPublish-43", AgentStatus.Waiting),
+                NamedClaude(521, @"D:\00SB\Books\Prod\BookShelf", "BookShelf BookShelf-32", AgentStatus.Busy),
+            ],
+            BookFlowTree);
+
+        Assert.Equal(AgentStatus.Waiting, badges[publish.Hwnd].Status);
+        Assert.Equal(AgentStatus.Busy, badges[shelf.Hwnd].Status);
+    }
+
+    // Observed 2026-11-21: six BookFlow windows in one WindowsTerminal process; BookLinkedin's
+    // session waits on Claude Code's "trust this folder" prompt, unlisted, its window titled "claude"
+    [Fact]
+    public void Match_UnlistedSessionOnAStartupPrompt_TakesTheLastFreeWindowAndWaits()
+    {
+        var publish = Window(1, 500, "◑ BookPublish BookPublish-43");
+        var linkedin = Window(2, 500, "claude");
+        var unlisted = new AgentSession(AgentKind.Claude, 520, null, AgentStatus.Running,
+            Name: "BookLinkedin BookLinkedin-4", Unlisted: true);
+
+        var badges = AgentWindowMatcher.Match(
+            [publish, linkedin],
+            [NamedClaude(511, @"D:\00SB\Books\Prod\BookPublish", "BookPublish BookPublish-43", AgentStatus.Busy), unlisted],
+            BookFlowTree);
+
+        Assert.Equal(AgentStatus.Busy, badges[publish.Hwnd].Status);
+        Assert.Equal(AgentStatus.Waiting, badges[linkedin.Hwnd].Status);
+        Assert.Equal("startup prompt", badges[linkedin.Hwnd].StatusText);
+    }
+
+    [Fact]
+    public void Match_SeveralWindowsOnTheStartupPrompt_EachWaitsFromItsTitle()
+    {
+        // Observed 2026-11-21: eight windows titled "claude" at once, none listed, BookFlow too slow
+        var first = Window(1, 500, "claude");
+        var second = Window(2, 500, "claude");
+        var working = Window(3, 500, "◐ BookShelf BookShelf-30");
+
+        var badges = AgentWindowMatcher.Match([first, second, working], [], BookFlowTree);
+
+        Assert.Equal(AgentStatus.Waiting, badges[first.Hwnd].Status);
+        Assert.Equal("startup prompt", badges[second.Hwnd].StatusText);
+        Assert.Equal(AgentStatus.Busy, badges[working.Hwnd].Status);
+    }
+
+    [Fact]
+    public void Match_ClaudeTitleWithoutClaudeProcess_GetsNoBadge()
+    {
+        // A terminal whose title says "claude" but runs no Claude Code
+        var tree = new ProcessTree([
+            new ProcessInfo(700, 1, "WindowsTerminal.exe"),
+            new ProcessInfo(701, 700, "pwsh.exe"),
+        ]);
+
+        Assert.Empty(AgentWindowMatcher.Match([Window(1, 700, "claude"), Window(2, 700, "✳ notes")], [], tree));
+    }
+
+    [Fact]
+    public void Match_OrdinaryTitleInAClaudeTerminal_GetsNoBadge()
+    {
+        var badges = AgentWindowMatcher.Match([Window(1, 500, "Windows PowerShell"), Window(2, 500, "x")], [], BookFlowTree);
+
+        Assert.Empty(badges);
+    }
+
+    [Fact]
+    public void Match_WindowWithAListedSession_KeepsItsSessionOnly()
+    {
+        var publish = Window(1, 500, "✳ BookPublish BookPublish-43");
+        var other = Window(2, 500, "Windows PowerShell");
+
+        var badges = AgentWindowMatcher.Match(
+            [publish, other],
+            [NamedClaude(511, @"D:\x\BookPublish", "BookPublish BookPublish-43", AgentStatus.Waiting)],
+            BookFlowTree);
+
+        Assert.Equal("Claude · needs input", badges[publish.Hwnd].Text);
+    }
+
+    [Theory]
+    [InlineData("claude", true)]
+    [InlineData(" Claude ", true)]
+    [InlineData("✳ BookShelf BookShelf-30", true)]
+    [InlineData("◑ x", true)]
+    [InlineData("✳", false)]
+    [InlineData("claude code docs - Chrome", false)]
+    [InlineData("Windows PowerShell", false)]
+    public void IsClaudeTitle_RecognizesTheTitlesClaudeCodeSets(string title, bool expected)
+    {
+        Assert.Equal(expected, AgentWindowMatcher.IsClaudeTitle(title));
+    }
+
+    [Fact]
+    public void Match_ListedSessionWithoutTitleMatch_IsNotAssignedByElimination()
+    {
+        var publish = Window(1, 500, "◑ BookPublish BookPublish-43");
+        var other = Window(2, 500, "Windows PowerShell");
+
+        var badges = AgentWindowMatcher.Match(
+            [publish, other],
+            [
+                NamedClaude(511, @"D:\x\BookPublish", "BookPublish BookPublish-43", AgentStatus.Busy),
+                NamedClaude(521, @"D:\x\BookShelf", "BookShelf BookShelf-32", AgentStatus.Busy),
+            ],
+            BookFlowTree);
+
+        Assert.Equal([publish.Hwnd], badges.Keys);
+    }
+
+    [Theory]
+    [InlineData("claude", AgentStatus.Waiting)]
+    [InlineData("◐ BookPublish BookPublish-43", AgentStatus.Busy)]
+    [InlineData("◓ x", AgentStatus.Busy)]
+    [InlineData("⠂ x", AgentStatus.Busy)]
+    [InlineData("✳ BookPublish BookPublish-43", AgentStatus.Idle)]
+    [InlineData("Windows PowerShell", AgentStatus.Running)]
+    [InlineData("", AgentStatus.Running)]
+    public void WithTitleStatus_ReadsClaudeCodesTitle(string title, AgentStatus expected)
+    {
+        var session = new AgentSession(AgentKind.Claude, 1, null, AgentStatus.Running, Unlisted: true);
+
+        Assert.Equal(expected, AgentWindowMatcher.WithTitleStatus(session, title).Status);
+    }
+
+    [Theory]
+    [InlineData("✳ BookPublish BookPublish-43", true)]
+    [InlineData("BookPublish BookPublish-43", true)]
+    [InlineData("⠂ bookpublish bookpublish-43 ", true)]
+    [InlineData("✳ BookPublish BookPublish-43 - notes", false)]
+    [InlineData("✳ BookPublish BookPublish-4", false)]
+    [InlineData("Windows PowerShell", false)]
+    public void PickBySessionName_MatchesTheTitleWithoutItsStatusGlyph(string title, bool matches)
+    {
+        var window = Window(1, 500, title);
+        var other = Window(2, 500, "✳ Another session");
+
+        var picked = AgentWindowMatcher.PickBySessionName([window, other], "BookPublish BookPublish-43");
+
+        Assert.Equal(matches ? window : null, picked);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void PickBySessionName_NoName_ReturnsNull(string? name)
+    {
+        Assert.Null(AgentWindowMatcher.PickBySessionName([Window(1, 500, "✳ x")], name));
+    }
+
+    [Fact]
+    public void PickBySessionName_SameNameInTwoWindows_ReturnsNull()
+    {
+        var first = Window(1, 500, "✳ BookPublish BookPublish-43");
+        var second = Window(2, 500, "◐ BookPublish BookPublish-43");
+
+        Assert.Null(AgentWindowMatcher.PickBySessionName([first, second], "BookPublish BookPublish-43"));
+    }
+
+    [Fact]
+    public void Match_TerminalTabNotActive_FallsBackToTheFolderAndElseStaysUnassigned()
+    {
+        // The window shows another tab's title: no name match, and no folder in the title either
+        var publish = Window(1, 500, "Windows PowerShell");
+        var shelf = Window(2, 500, "◐ BookShelf BookShelf-32");
+
+        var badges = AgentWindowMatcher.Match(
+            [publish, shelf],
+            [NamedClaude(511, @"D:\00SB\Books\Prod\BookPublish", "BookPublish BookPublish-43", AgentStatus.Waiting)],
+            BookFlowTree);
+
+        // The session stays unassigned; the BookShelf window only shows what its own title says
+        Assert.Equal([shelf.Hwnd], badges.Keys);
+        Assert.Equal(AgentStatus.Busy, badges[shelf.Hwnd].Status);
+    }
+
     [Fact]
     public void Match_NearestWindowOwningAncestor_Wins()
     {
@@ -205,6 +401,9 @@ public class AgentWindowMatcherTests
     [InlineData("README.md - winglance - Visual Studio Code", @"z:\My Drive\00_DEV\WinGlance", 100)]
     [InlineData("README.md - WinGlance - Visual Studio Code", @"z:\My Drive\00_DEV\WinGlance\", 100)]
     [InlineData("WinGlance (Workspace) - Visual Studio Code", @"z:\My Drive\00_DEV\WinGlance", 100)]
+    // A folder name holding a title separator spans several title segments
+    [InlineData("notes.md - Padirac - Gouffre - Visual Studio Code", @"v:\BZ\FR\Padirac - Gouffre", 100)]
+    [InlineData("notes.md - Padirac - Visual Studio Code", @"v:\BZ\FR\Padirac - Gouffre", 0)]
     // Agent started in a subfolder: the workspace folder is one level up
     [InlineData("README.md - WinGlance - Visual Studio Code", @"z:\My Drive\00_DEV\WinGlance\src", 90)]
     [InlineData("README.md - WinGlance - Visual Studio Code", @"z:\My Drive\00_DEV\WinGlance\src\a\b", 70)]

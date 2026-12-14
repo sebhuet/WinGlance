@@ -22,4 +22,20 @@ public class AgentMonitorTests
 
         Assert.Empty(monitor.GetBadges([]));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Create_FollowsTheBookFlowSettings(bool enabled)
+    {
+        var monitor = AgentMonitor.Create(new WinGlance.Models.AgentDetectionConfig
+        {
+            RefreshIntervalMs = 3000,
+            BookFlowEnabled = enabled,
+            BookFlowFolder = @"X:\BookFlow",
+        });
+
+        Assert.Equal(TimeSpan.FromSeconds(3), monitor.RefreshInterval);
+        Assert.Equal(enabled ? @"X:\BookFlow" : null, monitor.BookFlow?.Folder);
+    }
 }
