@@ -1,2 +1,3 @@
 - [Parallel Claude sessions](user-parallel-claude-sessions.md) — user runs one Claude Code session per VS Code window; why agent badges exist
+- [Smart App Control blocks builds](smart-app-control-blocks-builds.md) — some fresh DLLs/exes are blocked; back up the exe before publishing
 - [Agent detection source](agent-detection-source.md) — `claude agents --json`, not ~/.claude internals; measured cost
