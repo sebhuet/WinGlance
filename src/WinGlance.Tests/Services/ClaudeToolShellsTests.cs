@@ -7,6 +7,9 @@ public class ClaudeToolShellsTests
     // Command lines observed under claude.exe 2.1.30x on Windows
     private const string BashTool =
         "E:\\Tools\\Git\\bin\\bash.exe -c \"source /c/Users/me/.claude/shell-snapshots/snapshot-bash-1792596292664-27sswy.sh 2>/dev/null || true && py scripts/serveur.py\"";
+    // Command line observed under claude.exe 2.1.332: the command is read from stdin
+    private const string BashToolFromStdin =
+        "E:\\Tools\\Git\\bin\\bash.exe -c \"(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404 )) && \\builtin printf . >> \\\"$__CLAUDE_MARK_PATH\\\" && IFS= \\builtin read -r -d '' __claude_bytes && …\"";
     private const string PowerShellTool =
         "C:\\Windows\\System32\\cmd.exe /d /s /c \"\"C:\\Windows\\System32\\chcp.com\" 65001 >nul & \"powershell.exe\" -NoProfile -Command \"$__claudeCodeScript = $env:CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT; …\"\"";
     private const string McpServer = "cmd /c npx -y mcp-server-gsc";
@@ -14,6 +17,7 @@ public class ClaudeToolShellsTests
 
     [Theory]
     [InlineData(BashTool, true)]
+    [InlineData(BashToolFromStdin, true)]
     [InlineData(PowerShellTool, true)]
     [InlineData(McpServer, false)]
     [InlineData(McpPowerShell, false)]

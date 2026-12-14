@@ -15,9 +15,11 @@ namespace WinGlance.Services;
 internal static class ClaudeToolShells
 {
     // Bash tool:       bash.exe -c "source ~/.claude/shell-snapshots/snapshot-bash-….sh …"
+    //                  or, since 2.1.33x, bash.exe -c "… $__CLAUDE_MARK_PATH … eval …": the command itself comes
+    //                  through stdin, so nothing else in the line tells what runs
     // PowerShell tool: cmd.exe /d /s /c "chcp 65001 & powershell … $__claudeCodeScript = $env:CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT …"
     // MCP servers, also children of claude.exe, carry neither.
-    private static readonly string[] Markers = ["shell-snapshots", "__claudeCodeScript", "CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT"];
+    private static readonly string[] Markers = ["shell-snapshots", "__CLAUDE_MARK_PATH", "__claudeCodeScript", "CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT"];
 
     /// <summary>
     /// Counts the tool commands a Claude process is running: its direct children whose
